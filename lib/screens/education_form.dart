@@ -1,5 +1,11 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:myportofolio_mobile/models/education.dart';
+import 'package:myportofolio_mobile/screens/education_list_screen.dart';
+import 'package:myportofolio_mobile/services/api_client.dart';
+import 'package:myportofolio_mobile/services/auth_state.dart';
+import 'package:myportofolio_mobile/widgets/auth_guard.dart';
 import 'package:myportofolio_mobile/widgets/left_drawer.dart';
+import 'package:provider/provider.dart';
 
 class EducationFormPage extends StatefulWidget {
   const EducationFormPage({super.key});
@@ -16,8 +22,106 @@ class _EducationFormPageState extends State<EducationFormPage> {
   String _studyProgram = "";
   int _startYear = 0;
   int? _endYear;
+  bool _isSubmitting = false;
 
   final List<String> _categories = ['D1', 'D2', 'D3', 'D4', 'S1', 'S2', 'S3'];
+
+  void _showSnack(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    // Pastikan sudah login (membuka LoginScreen kalau belum).
+    if (!await ensureLoggedIn(context)) return;
+    if (!mounted) return;
+
+    final token = context.read<AuthState>().token;
+    if (token == null) return;
+
+    final newEducation = Education(
+      institution: _institution.trim(),
+      degree: _degree,
+      studyProgram: _studyProgram.trim(),
+      startYear: _startYear,
+      endYear: _endYear,
+    );
+
+    setState(() {
+      _isSubmitting = true;
+    });
+
+    try {
+      final created = await context.read<ApiClient>().createEducation(
+        newEducation,
+        token: token,
+      );
+      if (!mounted) return;
+      await _showCreatedDialog(created);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      if (e.statusCode == 401) {
+        // Token tidak valid/kedaluwarsa: keluar dari sesi, lalu minta login ulang.
+        await context.read<AuthState>().logout();
+        if (!mounted) return;
+        _showSnack('Sesi berakhir. Silakan login kembali.');
+        await ensureLoggedIn(context);
+      } else {
+        _showSnack('Gagal menyimpan (${e.statusCode}): ${e.message}');
+      }
+    } catch (_) {
+      if (!mounted) return;
+      _showSnack('Tidak dapat terhubung ke server.');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _showCreatedDialog(Education created) {
+    return showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Riwayat Edukasi berhasil ditambahkan!'),
+          content: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Institusi: ${created.institution}'),
+                Text('Degree: ${created.degree}'),
+                Text('Program Studi: ${created.studyProgram}'),
+                Text('Tahun Mulai: ${created.startYear}'),
+                Text('Tahun Selesai: ${created.endYear ?? "Sekarang"}'),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              child: const Text('OK'),
+              onPressed: () {
+                Navigator.pop(dialogContext); // tutup dialog
+                // Buka daftar baru supaya data terbaru langsung dimuat.
+                Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const EducationListScreen(),
+                  ),
+                );
+              },
+            ),
+          ],
+        );
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -28,7 +132,6 @@ class _EducationFormPageState extends State<EducationFormPage> {
         foregroundColor: Colors.white,
       ),
       drawer: const LeftDrawer(),
-
       body: Form(
         key: _formKey,
         child: SingleChildScrollView(
@@ -48,7 +151,7 @@ class _EducationFormPageState extends State<EducationFormPage> {
                   ),
                   onChanged: (String? value) {
                     setState(() {
-                      _institution = value!;
+                      _institution = value ?? "";
                     });
                   },
                   validator: (String? value) {
@@ -103,7 +206,7 @@ class _EducationFormPageState extends State<EducationFormPage> {
                   ),
                   onChanged: (String? value) {
                     setState(() {
-                      _studyProgram = value!;
+                      _studyProgram = value ?? "";
                     });
                   },
                   validator: (String? value) {
@@ -195,47 +298,20 @@ class _EducationFormPageState extends State<EducationFormPage> {
                     style: ButtonStyle(
                       backgroundColor: WidgetStateProperty.all(Colors.indigo),
                     ),
-                    onPressed: () {
-                      if (_formKey.currentState!.validate()) {
-                        showDialog(
-                          context: context,
-                          builder: (context) {
-                            return AlertDialog(
-                              title: const Text(
-                                'Riwayat Edukasi berhasil ditambahkan!',
-                              ),
-                              content: SingleChildScrollView(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text('Institusi: $_institution'),
-                                    Text('Degree: $_degree'),
-                                    Text('Program Studi: $_studyProgram'),
-                                    Text('Tahun Mulai: $_startYear'),
-                                    Text(
-                                      'Tahun Selesai: ${_endYear ?? "Sekarang"}',
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              actions: [
-                                TextButton(
-                                  child: const Text('OK'),
-                                  onPressed: () {
-                                    Navigator.pop(context);
-                                    _formKey.currentState!.reset();
-                                  },
-                                ),
-                              ],
-                            );
-                          },
-                        );
-                      }
-                    },
-                    child: const Text(
-                      "Save",
-                      style: TextStyle(color: Colors.white),
-                    ),
+                    onPressed: _isSubmitting ? null : _submit,
+                    child: _isSubmitting
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text(
+                            "Save",
+                            style: TextStyle(color: Colors.white),
+                          ),
                   ),
                 ),
               ),

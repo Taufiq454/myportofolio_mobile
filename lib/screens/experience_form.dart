@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:myportofolio_mobile/models/experience.dart';
+import 'package:myportofolio_mobile/screens/experience_list_screen.dart';
 import 'package:myportofolio_mobile/services/api_client.dart';
 import 'package:myportofolio_mobile/services/auth_state.dart';
 import 'package:myportofolio_mobile/widgets/auth_guard.dart';
@@ -97,7 +98,8 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
   Future<void> _showCreatedDialog(Experience created) {
     return showDialog(
       context: context,
-      builder: (context) {
+      barrierDismissible: false,
+      builder: (dialogContext) {
         return AlertDialog(
           title: const Text('Pengalaman berhasil ditambahkan!'),
           content: SingleChildScrollView(
@@ -122,15 +124,14 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
             TextButton(
               child: const Text('OK'),
               onPressed: () {
-                Navigator.pop(context);
-                setState(() {
-                  _title = "";
-                  _description = "";
-                  _category = "full-time";
-                  _thumbnail = "";
-                  _endedAt = null;
-                });
-                _formKey.currentState!.reset();
+                Navigator.pop(dialogContext); // tutup dialog
+                // Buka daftar baru supaya data terbaru langsung dimuat.
+                Navigator.pushReplacement(
+                  context, // context halaman form
+                  MaterialPageRoute(
+                    builder: (context) => const ExperienceListScreen(),
+                  ),
+                );
               },
             ),
           ],

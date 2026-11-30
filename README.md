@@ -1,3 +1,5 @@
+[![CI](https://github.com/Taufiq454/myportofolio_mobile/actions/workflows/main.yaml/badge.svg)](https://github.com/Taufiq454/myportofolio_mobile/actions/workflows/main.yaml)
+
 # myportofolio_mobile
 
 A new Flutter project.
@@ -71,3 +73,65 @@ Tidak menggunakan AI
 
 ### AI Disclosure Tugas 8
 Menanyakan AI bagaimana menggunakan showDatePicker()
+
+
+## Tugas 9: Integrasi Backend, Autentikasi, dan CI/CD
+
+### Bagian portofolio yang diintegrasikan
+**Experience** (`/api/v1/experience/`) dan **Education** (`/api/v1/education/`). Proyek portofolio saya tidak memiliki model Project, sehingga kedua bagian ini yang saya integrasikan.
+
+- Membaca daftar dan detail (GET) bersifat **publik**.
+- Menambah data (POST) memerlukan **autentikasi berbasis token** (`Authorization: Token <key>`) dan izin dari backend.
+
+### Backend
+- Repositori backend Django: https://github.com/Taufiq454/myportofolio
+- URL API yang sudah di-deploy: https://muhammad-taufiq51-myportofolio.pws.cs.ui.ac.id
+- Contoh endpoint untuk verifikasi:
+  - https://muhammad-taufiq51-myportofolio.pws.cs.ui.ac.id/api/v1/experience/
+  - https://muhammad-taufiq51-myportofolio.pws.cs.ui.ac.id/api/v1/education/
+
+### Akun untuk pengujian
+Penambahan data hanya diizinkan untuk akun dengan izin tulis di backend.
+
+- Username: `TesBackend`
+- Password: `Gataulah123`
+
+(Akun ini dibuat khusus untuk penilaian, bukan akun pribadi.)
+
+### Setup
+1. Clone repositori ini, lalu masuk ke foldernya.
+2. Install dependensi:
+   ```
+   flutter pub get
+   ```
+3. Generate file model (`*.g.dart` tidak ikut di-commit):
+   ```
+   dart run build_runner build --delete-conflicting-outputs
+   ```
+4. Jalankan aplikasi dengan alamat API:
+   ```
+   flutter run -d chrome --dart-define=API_BASE_URL=https://muhammad-taufiq51-myportofolio.pws.cs.ui.ac.id
+   ```
+   - Backend lokal: `--dart-define=API_BASE_URL=http://localhost:8000`
+   - Backend yang sudah di-deploy: `--dart-define=API_BASE_URL=https://muhammad-taufiq51-myportofolio.pws.cs.ui.ac.id`
+   - Emulator Android dengan backend lokal: `--dart-define=API_BASE_URL=http://10.0.2.2:8000`
+
+### Alur yang dapat diuji
+1. Lihat daftar Experience dan Education tanpa login.
+2. Tekan kartu atau menu drawer **Tambah ...**, aplikasi mengarahkan ke halaman login.
+3. Login, isi form, tekan **Save**, lalu data muncul di daftar dan di endpoint API Django.
+4. Logout dari drawer atau kartu **Logout**.
+5. Penanganan 401: hapus token pengguna di Django Admin, tekan Save, dan aplikasi menghapus sesi lalu meminta login ulang.
+
+### CI/CD
+Workflow GitHub Actions (`.github/workflows/main.yaml`) menjalankan `very_good_workflows` dan membangun APK release. APK tersedia sebagai artefak **`app-release-apk`** pada tab Actions.
+
+### Jawaban pertanyaan reflektif
+
+1. Dengan JsonSerializable, nama field di Dart seperti endedAt otomatis dipetakan ke ended_at di Django, jadi tidak perlu menulis key JSON satu per satu lagi. Lalu includeToJson: false saya pakai di id dan startedAt karena dua field itu diisi oleh server, jadi tidak perlu ikut dikirim saat POST. Kalau pakai Map mentah dari widget, salah ketik key tidak akan menimbulkan error. Servernya cuma mengabaikan, dan datanya tidak tersimpan tanpa kita sadari. Di model Experience saya, thumbnail juga bisa bernilai null dari server, jadi saya beri defaultValue kosong supaya daftar tidak error saat dimuat.
+2. Fungsi build bisa dipanggil berkali-kali, misalnya saat setState atau layar diputar. Kalau Future dibuat di dalam build, setiap pemanggilan akan mengirim request baru ke server. Karena itu Future dibuat sekali di initState, dan baru diulang kalau saya memanggil reload atau tarik layar untuk refresh. Untuk ApiClient, lebih baik melempar ApiException daripada mengembalikan null karena kode statusnya membawa informasi. Misalnya 401 berarti harus login ulang, sedangkan 403 berarti akunnya tidak punya izin. Kalau null, semua kegagalan terlihat sama, bahkan bisa disangka datanya memang kosong.
+3. SessionAuthentication memakai cookie dan CSRF yang diurus otomatis oleh browser, jadi cocok untuk halaman web Django dan Django Admin. TokenAuthentication mengirim token lewat header Authorization di setiap request. Aplikasi Flutter bukan browser, jadi lebih mudah menyimpan token di AuthState lalu mengirimnya lewat header. SessionAuthentication tetap diaktifkan karena halaman web Django masih memakainya, sedangkan aplikasi mobile memakai token.
+4. Job build memakai workflow very_good_workflows untuk menjalankan build_runner, memeriksa format, menjalankan analisis statis, lalu menjalankan tes dan mengecek coverage. Saya set min_coverage ke 0 supaya CI tidak gagal hanya karena belum ada tes yang memadai. Job build_apk baru jalan setelah build berhasil. Job ini membangun APK release dengan API_BASE_URL dari variabel repositori, lalu mengunggahnya sebagai artefak app-release-apk. File g.dart masuk .gitignore karena itu hasil generate yang bisa dibuat ulang dan bisa ketinggalan kalau model berubah. CI tetap bisa menganalisis dan membangun aplikasi karena kedua job selalu menjalankan build_runner lebih dulu.
+
+### AI Disclosure
+Saya menggunakan Claude sebagai alat bantu untuk menyusun dan memperbaiki form Experience dan Education (validasi, dropdown, dialog), serta membuat model JSON.

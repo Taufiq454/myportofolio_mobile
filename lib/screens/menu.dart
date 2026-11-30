@@ -10,8 +10,16 @@ class MyHomePage extends StatelessWidget {
   final String kelas = "PBP B";
 
   final List<ItemHomepage> items = [
-    ItemHomepage("Tambah Experience", Icons.folder, Colors.lightBlue),
-    ItemHomepage("Tambah Education", Icons.add_box_rounded, Colors.deepPurple),
+    ItemHomepage(
+      "Tambah Experience",
+      Icons.add_circle_outline_rounded,
+      Colors.lightBlue,
+    ),
+    ItemHomepage(
+      "Tambah Education",
+      Icons.add_circle_outline_rounded,
+      Colors.deepPurple,
+    ),
     // ItemHomepage("Lihat Experience", Icons.folder),
     ItemHomepage("Logout", Icons.logout, Colors.blueGrey),
   ];
